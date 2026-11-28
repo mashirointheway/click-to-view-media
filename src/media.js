@@ -87,6 +87,11 @@
     ? callback => requestAnimationFrame(callback)
     : callback => setTimeout(callback, 16);
 
+  // Native controls sit in the bottom strip of a video. Clicks there belong to
+  // the player, not to the blur toggle, and the overlay button leaves the strip
+  // uncovered so play/pause stays reachable while a video is hidden.
+  const VIDEO_CONTROLS_PX = 48;
+
   // ---- 1. styles -----------------------------------------------------------
 
   const CSS = `
@@ -197,6 +202,49 @@
   // el -> { title, styles: { prop: [value, priority] } }
   const hiddenState = new WeakMap();
   const revealedByOverlay = new Set();
+
+  // Players often toggle play/pause on the same press that reveals or hides
+  // their video. Remember the playback state at press time and put it back
+  // after we change only the blur.
+  const gesturePlayback = new WeakMap();
+
+  function rememberGesturePlayback(event) {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+
+    const overlay = target.closest ? target.closest(`[${OVERLAY_ATTR}]`) : null;
+    let video = overlay ? overlayMediaByButton.get(overlay) : null;
+    if (!video && target.closest) video = target.closest("video");
+    if (!video && typeof document.elementsFromPoint === "function") {
+      video = document.elementsFromPoint(event.clientX, event.clientY).find(node => node.localName === "video") || null;
+    }
+    if (!video || video.localName !== "video") return;
+    gesturePlayback.set(video, !video.paused);
+  }
+
+  function keepPlayback(items) {
+    const states = [];
+    for (const item of items) {
+      if (item.localName !== "video") continue;
+      const wasPlaying = gesturePlayback.has(item) ? gesturePlayback.get(item) : !item.paused;
+      gesturePlayback.delete(item);
+      states.push([item, wasPlaying]);
+    }
+    if (!states.length) return;
+
+    setTimeout(() => {
+      for (const [video, wasPlaying] of states) {
+        if (!video.isConnected) continue;
+        if (wasPlaying === !video.paused) continue;
+        if (wasPlaying) {
+          const playing = video.play();
+          if (playing && typeof playing.catch === "function") playing.catch(() => {});
+        } else {
+          try { video.pause(); } catch (_) {}
+        }
+      }
+    }, 0);
+  }
 
   function remember(el) {
     let state = hiddenState.get(el);
@@ -358,7 +406,9 @@
   }
 
   function revealElement(el, fromOverlay = false) {
-    for (const item of [el, ...stackMates(el)]) revealOne(item, fromOverlay);
+    const items = [el, ...stackMates(el)];
+    keepPlayback(items);
+    for (const item of items) revealOne(item, fromOverlay);
   }
 
   function revealOne(el, fromOverlay) {
@@ -380,7 +430,9 @@
   }
 
   function unrevealElement(el) {
-    for (const item of [el, ...stackMates(el)]) unrevealOne(item);
+    const items = [el, ...stackMates(el)];
+    keepPlayback(items);
+    for (const item of items) unrevealOne(item);
   }
 
   function unrevealOne(el) {
@@ -510,20 +562,23 @@
 
   function applyPosition(record, mediaRect, containerRect) {
     const { button, container } = record;
+    const controlsInset = record.media.localName === "video" && record.media.controls
+      ? Math.min(VIDEO_CONTROLS_PX, mediaRect.height)
+      : 0;
+    const buttonHeight = Math.max(0, mediaRect.height - controlsInset);
     const scrollLeft = container === document.documentElement ? 0 : container.scrollLeft;
     const scrollTop = container === document.documentElement ? 0 : container.scrollTop;
     const left = mediaRect.left - containerRect.left - record.borderLeft + scrollLeft;
     const top = mediaRect.top - containerRect.top - record.borderTop + scrollTop;
-
-    const key = `${left}|${top}|${mediaRect.width}|${mediaRect.height}`;
+    const key = `${left}|${top}|${mediaRect.width}|${buttonHeight}`;
     if (record.lastKey === key && button.style.display === "flex") return;
     record.lastKey = key;
 
-    button.style.display = "flex";
+    button.style.display = buttonHeight > 0 ? "flex" : "none";
     button.style.left = `${left}px`;
     button.style.top = `${top}px`;
     button.style.width = `${mediaRect.width}px`;
-    button.style.height = `${mediaRect.height}px`;
+    button.style.height = `${buttonHeight}px`;
   }
 
   // One read pass for every record, then one write pass.
@@ -860,8 +915,7 @@
 
   // ---- 6. click handling ---------------------------------------------------
 
-  function findTogglable(start) {
-    let el = start instanceof Element ? start : (start && start.parentElement);
+  function findTogglable(start) {    let el = start instanceof Element ? start : (start && start.parentElement);
     while (el) {
       if (el.hasAttribute(REVEALED)) return { el, reveal: false };
       if (el.getAttribute(MARK) === "hidden") return { el, reveal: true };
@@ -875,8 +929,7 @@
     return null;
   }
 
-  function findInteractive(start) {
-    let el = start instanceof Element ? start : (start && start.parentElement);
+  function findInteractive(start) {    let el = start instanceof Element ? start : (start && start.parentElement);
     while (el) {
       if (el.matches && el.matches(INTERACTIVE_SELECTOR)) return el;
       if (el.parentElement) {
@@ -887,6 +940,13 @@
       }
     }
     return null;
+  }
+
+  function inControlStrip(event, video) {
+    const rect = video.getBoundingClientRect();
+    if (!rect.height) return false;
+    const strip = Math.min(VIDEO_CONTROLS_PX, rect.height);
+    return event.clientY >= rect.bottom - strip && event.clientY <= rect.bottom;
   }
 
   // Some sites paint controls over the media (Instagram tag markers, for
@@ -939,6 +999,12 @@
 
     const toggled = findTogglable(event.target) || findRevealedAtPoint(event);
     if (!toggled) return;
+
+    // A press on the player's own control strip is a playback action, not a
+    // request to hide the video.
+    if (toggled.el.localName === "video" && toggled.el.controls && event.detail && inControlStrip(event, toggled.el)) {
+      return;
+    }
 
     // The first click on a blurred item only reveals it. After that, an item
     // that is part of a button or link hands the click to the page instead of
@@ -1035,5 +1101,7 @@
   }, 1500);
 
   document.addEventListener("click", handleMediaClick, true);
+  window.addEventListener("pointerdown", rememberGesturePlayback, true);
+  window.addEventListener("mousedown", rememberGesturePlayback, true);
   setInterval(maintain, 5000);
 })();
