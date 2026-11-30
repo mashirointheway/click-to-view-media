@@ -35,7 +35,8 @@
 
   let adActive = false;
   let savedAudio = null;
-  let lastSkipClick = 0;
+  let lastSkipSearch = 0;
+  let skipRetry = 0;
   let playerObserver = null;
   let skipObserver = null;
   let watchedPlayer = null;
@@ -103,6 +104,7 @@
   // any off switch: drop all observers so a disabled site is left untouched.
   function stop() {
     adActive = false;
+    clearSkipRetry();
     restoreAudio(getMainVideo(getPlayer()));
     if (playerObserver) {
       playerObserver.disconnect();
@@ -145,14 +147,30 @@
     return null;
   }
 
+  function clearSkipRetry() {
+    if (!skipRetry) return;
+    clearTimeout(skipRetry);
+    skipRetry = 0;
+  }
+
   function clickSkip(player) {
     if (!adActive) return;
     const now = Date.now();
-    if (now - lastSkipClick < 500) return;
     // Throttle the search itself, not only the click: while an ad is showing,
     // the player subtree mutates constantly and finding no button must not
-    // trigger a full query on every mutation.
-    lastSkipClick = now;
+    // trigger a full query on every mutation. A retry is scheduled instead, so
+    // a button that appears just after a search is still clicked promptly.
+    const wait = 500 - (now - lastSkipSearch);
+    if (wait > 0) {
+      if (!skipRetry) {
+        skipRetry = setTimeout(() => {
+          skipRetry = 0;
+          clickSkip(player);
+        }, wait);
+      }
+      return;
+    }
+    lastSkipSearch = now;
     const button = findSkipButton(player);
     if (!button) return;
     try { button.click(); } catch (_) {}
@@ -202,13 +220,15 @@
     if (showing) {
       if (!adActive) {
         adActive = true;
-        lastSkipClick = 0;
+        lastSkipSearch = 0;
+        clearSkipRetry();
       }
       muteAd(video);
       clickSkip(player);
       ensureSkipObserver(player);
     } else if (adActive) {
       adActive = false;
+      clearSkipRetry();
       restoreAudio(video);
       // No ad: stop watching insertions until the next ad starts.
       if (skipObserver) {

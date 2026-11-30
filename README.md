@@ -1,14 +1,14 @@
 # Click to View Media
 
-**Images and video stay blurred until you click. Click again to hide. YouTube ads get muted and skipped.**
+**Images and video stay blurred until you click (video: Alt+click), and Alt+click blurs them again. YouTube ads get muted and skipped.**
 
 [![Manifest V3](https://img.shields.io/badge/Manifest-V3-1f56ff?style=flat-square)](https://developer.chrome.com/docs/extensions/develop/migrate/what-is-mv3)
 [![Firefox Android](https://img.shields.io/badge/Firefox%20Android-142%2B-ff7139?style=flat-square&logo=firefoxbrowser&logoColor=white)](https://www.mozilla.org/firefox/browsers/mobile/android/)
 [![No data collection](https://img.shields.io/badge/Data%20collection-none-2ea043?style=flat-square&labelColor=121620)](#permissions--privacy)
 
-Click to View Media treats every page like someone is reading over your shoulder. Images, video, and likely CSS background images start blurred and dimmed. One click reveals the exact item you clicked — everything else stays hidden. Click it again when you're done.
+Click to View Media treats every page like someone is reading over your shoulder. Images, video, and likely CSS background images start blurred and dimmed. A plain click reveals an image or other media; video needs Alt+click (a plain click on a hidden video does nothing and is swallowed so the player never sees it). Alt+click is position based, so it works even where a player's own overlay covers the video. Only that one item changes state — everything else on the page stays as it was. Alt+click again blurs a revealed item, and Alt+Shift+B blurs the most recently revealed one. The reveal click is used up, so a link or button around the media does not activate on that click. (Alt stands in for "fn+click" because a web page cannot detect the Fn key.)
 
-Built for Chrome and Firefox for Android Beta. Everything runs locally: no account, no server, no telemetry.
+Chrome is the primary target; Firefox for Android Beta is also supported. Everything runs locally: no account, no server, no telemetry.
 
 - **Landing page:** https://mashirointheway.github.io/click-to-view-media/
 - **Source:** https://github.com/mashirointheway/click-to-view-media
@@ -19,17 +19,22 @@ Built for Chrome and Firefox for Android Beta. Everything runs locally: no accou
 
 | Feature | What it does |
 |---|---|
-| **Per-item toggle** | Every image and video is independent. Revealing one never reveals the rest of the page. Click the same item again to blur it. Media stacked in the same spot — a placeholder image under the real one, a thumbnail under a preview video — counts as one item, so one click covers the whole stack and one button serves it. |
-| **Playback untouched** | Hiding or revealing a video only changes its blur. The extension never pauses, starts, mutes, or unmutes it, even when a player toggles playback on the same click. The video's own control strip stays uncovered and its clicks go to the player. |
-| **Reveal button on large media** | Images and video at least 150px wide and tall show a translucent **Click to view** button above the page's own overlays, so media covered by tag markers or other controls can still be revealed. |
+| **Per-item toggle** | Every image and video is independent. Revealing one never reveals the rest of the page. Overlapping media reveal one at a time, not as a stack. |
+| **Revealed items are normal page content** | Once revealed, a plain click on an image navigates links, runs lightboxes and other open handlers, and submits `input type="image"`; on a revealed video a plain click reaches the player's controls and play/pause. Re-blurring is no longer done by clicking the item — use Alt+click or Alt+Shift+B. |
+| **Playback untouched** | Hiding or revealing a video only changes its blur. The extension never pauses, starts, mutes, or unmutes it, even when a player toggles playback on the same click. Hidden video is fully covered; the old uncovered control strip is gone, so reveal it to use its controls. |
+| **Click to reveal (images and other media)** | A plain left click on a hidden image, `<input type="image">`, SVG `<image>`, or CSS background image reveals it. The click is consumed, so a wrapping link or button does not fire. |
+| **Alt+click to reveal video** | A hidden video is revealed with Alt+click, not a plain click. Alt+click is position based, so it works even when the player's own overlay or controls sit above the video. |
+| **Alt+click to re-blur** | Alt+click any revealed item — image or video — to blur it again. A plain click on a revealed video still reaches the player. |
+| **Keyboard shortcut** | Alt+Shift+B (suggested default) blurs the most recently revealed item; change it in the popup or at `chrome://extensions/shortcuts`. |
 | **Adjustable blur** | Set blur from **18px to 100px** in the popup. The value is saved and applied to media already on the page; if a write fails, the popup says so instead of silently dropping it. |
 | **Per-address off switch** | Turn blur off for the current address from the popup — YouTube muting and skipping stop there too. The choice is remembered per site; every other site stays blurred. It also covers iframes in that tab: each frame follows the address bar's site, so media in a cross-origin iframe of a disabled site is no longer blurred and a YouTube embed stops its ad handling. |
+| **Sites with blur off** | The popup lists sites where blur is off, each with an **On** button, plus a **Turn blur back on for all sites** button. The toolbar icon shows an **OFF** badge while blur is off for the current site. |
 | **Broad media coverage** | `<img>`, `<video>`, `<input type="image">`, SVG `<image>`, chat emotes and emoji (including CSS-background emotes), and heuristic CSS `background-image` elements such as avatars, banners, thumbnails, and `role="img"`. |
-| **Dynamic pages** | Lazy-loaded media, single-page navigation, and open shadow roots are picked up as they appear — media and the **Click to view** button inside an open shadow root are covered too, because the overlay styles are adopted into each shadow root. New media is blurred in the same tick it is inserted, so it never flashes unblurred; layout reads are batched into one animation frame instead of running in the mutation observer. |
+| **Dynamic pages** | Lazy-loaded media, single-page navigation, and open shadow roots are picked up as they appear — media inside an open shadow root is covered too, because the styles are adopted into each shadow root. A first-paint mask covers media until settings are read, and new media is blurred in the same tick it is inserted, so it never flashes unblurred; layout reads are batched into one animation frame instead of running in the mutation observer. |
 | **YouTube ads** | Ads are muted when they start, your previous mute/volume state is restored afterwards, and Skip is clicked as soon as it appears. Works on desktop YouTube and `m.youtube.com`. |
 | **Local by design** | No network calls and no data collection. Everything is in `browser.storage.local` on both Chrome and Firefox: settings are per device and no longer sync across Chrome profiles. Per-site exceptions use one key per host, so there is no list-size limit and no write race between popup windows. |
 
-Revealing and hiding only undo our own changes: saved inline styles, titles, and video properties are restored only if the page has not replaced them in the meantime.
+Revealing and hiding only undo our own changes: saved inline styles and titles are restored only if the page has not replaced them in the meantime.
 
 ---
 
@@ -95,13 +100,15 @@ Then, in Firefox on the phone:
 
 ## Usage
 
-- **Reveal:** click or tap a blurred image or video. Only that item is revealed. Several media elements stacked in the same spot reveal and hide together, so a placeholder under the real picture does not need a second click. Large media also shows a translucent **Click to view** button that works even when the page puts its own controls or tag markers on top of the media.
-- **Hide:** click or tap the revealed item again. It returns to its original blur. Media inside a button or link is the exception: once revealed, the next click goes to the control so it can be used — but large media revealed with the **Click to view** button always hides again.
+- **Reveal:** a plain click or tap reveals a blurred image or other non-video media. For video, Alt+click reveals it; a plain click on a hidden video does not reveal it and is swallowed so the player does not react. Alt+click is position based, so it works even when a player's own overlay sits above the video. Only that item is revealed; overlapping media reveal one at a time, not as a stack. The reveal click is consumed, so a link or button around the media does not activate on that click.
+- **Revealed items behave like normal page content:** links navigate, lightboxes and other open handlers run, `input type="image"` submits, and on a revealed video a plain click reaches the player's controls and play/pause. Re-blurring is done with Alt+click, not by clicking the item.
+- **Re-blur:** Alt+click any revealed item — image or video — to blur it again. You can also press **Alt+Shift+B** to blur the most recently revealed item.
+- **Keyboard shortcut:** Alt+Shift+B is the suggested binding for blurring the last revealed item. Click the current key in the popup and press a new combination to change it where the browser supports that; otherwise change it at `chrome://extensions/shortcuts`.
 - **Blur amount:** open the toolbar popup (Chrome) or the Extensions menu (Firefox Android) and move the slider. Changes apply immediately to open pages.
-- **Per-address off switch:** open the popup and turn off **Blur on this site**. Blur and YouTube ad handling stop on that address immediately; turn it back on to restore them. The exception is saved per address (host, including port) and also applies inside iframes of that tab: a frame follows the address bar's site, so media in a cross-origin iframe of a disabled site is no longer blurred and a YouTube embed stops its ad handling too.
+- **Per-address off switch:** open the popup and turn off **Blur on this site**. Blur and YouTube ad handling stop on that address immediately; turn it back on to restore them. The exception is saved per address (host, including port) and also applies inside iframes of that tab: a frame follows the address bar's site, so media in a cross-origin iframe of a disabled site is no longer blurred and a YouTube embed stops its ad handling too. The popup also lists **Sites with blur off**, where you can click **On** for a site or choose **Turn blur back on for all sites**; the toolbar icon shows an **OFF** badge while blur is off for the current site.
 - **YouTube:** ad audio is muted automatically while an ad is playing, previous volume is restored when it ends, and the Skip button is clicked when available.
 
-The first click on a blurred image is always used to reveal it, even when the image is wrapped in a button or link. Once it is revealed, the next click reaches the control, so image buttons and linked thumbnails still work. A revealed image that is not part of a control hides again instead. Large media revealed with the **Click to view** button is the exception: clicking it again hides it, even when the page puts its own clickable overlay above the image.
+The first plain click on a blurred image or other non-video media always reveals it, even when the item is wrapped in a button or link. Hidden video instead needs Alt+click, which works even under a player overlay; a plain click on it does nothing. Once revealed, images behave as normal page content, so image buttons and linked thumbnails still work, while a plain click on video goes to the player. To blur an item again, Alt+click it, or use Alt+Shift+B for the most recently revealed item; an ordinary click no longer hides anything.
 
 ---
 
@@ -162,8 +169,11 @@ YouTube ad handling is best-effort and depends on YouTube's current player marku
 
 - CSS `background-image` detection is heuristic. Complex compositions, canvas-rendered media, and closed shadow roots may not be covered.
 - Sites that aggressively re-render media may need a refresh before the blur applies.
-- A click on a revealed video re-blurs it, except on the video's own control strip (the bottom strip while controls are shown), which stays with the player. The overlay button leaves that strip uncovered as well.
+- For images and other non-video media, a click on a page control drawn over the media goes to that control rather than revealing the media. Video is different: Alt+click is position based, so it reveals the video even when a player overlay or controls sit above it.
+- Hidden video is fully covered; there is no uncovered bottom control strip. Alt+click to reveal it before using the player's controls, play/pause, or scrubbing.
+- A hidden video that is put into fullscreen stays blurred; picture-in-picture is closed until you reveal the video.
 - Mobile YouTube player markup changes more often than desktop, so ad skipping is less reliable there.
+- The touch and Android-specific interaction pass is deferred. Firefox for Android uses the same click/tap model for now.
 - The Firefox Android install is temporary by design (see above).
 
 ---

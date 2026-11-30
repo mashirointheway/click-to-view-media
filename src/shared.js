@@ -30,6 +30,35 @@
     return Math.min(config.MAX_BLUR_PX, Math.max(config.MIN_BLUR_PX, Math.round(number)));
   };
 
+  // An extension API read can hang (a worker that never answers, a storage
+  // backend that stalls). Content scripts must not stay masked or unclickable
+  // while waiting for one, so callers bound the wait and get a fallback.
+  CTV.withTimeout = (promise, ms, fallback) =>
+    new Promise(resolve => {
+      let settled = false;
+      const value = () => (typeof fallback === "function" ? fallback() : fallback);
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        resolve(value());
+      }, ms);
+      Promise.resolve(promise).then(
+        result => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve(result);
+        },
+        error => {
+          CTV.log("timed operation failed", error);
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve(value());
+        }
+      );
+    });
+
   // The popup works from a tab URL, the content script from its own location.
   // Both must produce the same key for the same address: host plus port, or
   // the protocol for pages without a host (file://).
@@ -47,7 +76,11 @@
 
   CTV.siteKeyForLocation = locationLike => {
     if (!locationLike) return "";
-    return locationLike.host || locationLike.protocol || "";
+    const protocol = locationLike.protocol || "";
+    // The popup can only key an address that siteKeyFromUrl accepts; frames
+    // such as about:blank or blob: must not watch a key nobody can write.
+    if (protocol !== "http:" && protocol !== "https:" && protocol !== "file:") return "";
+    return locationLike.host || protocol;
   };
 
   CTV.offKey = siteKey => config.OFF_PREFIX + siteKey;

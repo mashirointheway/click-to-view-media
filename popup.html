@@ -7,60 +7,65 @@
     :root {
       color-scheme: light dark;
       --accent: #4f7cff;
-      --line: color-mix(in srgb, CanvasText 20%, transparent);
-      --fill: color-mix(in srgb, CanvasText 6%, transparent);
+      /* Plain rgba so Chrome 102-110 renders a line and fill without a newer color function. */
+      --line: rgba(128, 128, 128, .35);
+      --fill: rgba(128, 128, 128, .12);
     }
 
     * { box-sizing: border-box; }
 
     body {
-      width: 240px;
+      width: 300px;
+      max-width: 100vw;
       margin: 0;
-      padding: 14px 16px 16px;
-      font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+      padding: 12px 14px 14px;
+      font: 13px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif;
       background: Canvas;
       color: CanvasText;
     }
 
     h1 {
-      margin: 0 0 12px;
-      font-size: 14px;
+      margin: 0 0 10px;
+      font-size: 13px;
       font-weight: 600;
     }
 
-    label {
-      display: block;
-      margin-bottom: 6px;
-      font-weight: 500;
-    }
+    label { font-weight: 500; }
 
     .row {
       display: flex;
       align-items: center;
-      gap: 10px;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 5px;
     }
 
     input[type="range"] {
-      flex: 1;
-      min-width: 0;
+      display: block;
+      width: 100%;
+      margin: 0 0 4px;
       accent-color: var(--accent);
     }
 
     output {
-      min-width: 42px;
+      min-width: 34px;
       text-align: right;
       font-variant-numeric: tabular-nums;
     }
 
     .hint {
-      margin: 8px 0 12px;
+      margin: 0 0 4px;
       opacity: .65;
       font-size: 12px;
+      line-height: 1.3;
     }
+
+    /* Long host names must not widen the popup. */
+    .site .hint, .exceptions li { overflow-wrap: anywhere; }
 
     button {
       width: 100%;
-      padding: 7px 10px;
+      padding: 6px 10px;
       border: 1px solid var(--line);
       border-radius: 7px;
       background: var(--fill);
@@ -69,9 +74,7 @@
       cursor: pointer;
     }
 
-    button:hover {
-      background: color-mix(in srgb, CanvasText 12%, transparent);
-    }
+    button:hover { background: rgba(128, 128, 128, .22); }
 
     button:active { transform: translateY(1px); }
 
@@ -82,13 +85,29 @@
 
     button:disabled:active { transform: none; }
 
-    .site {
-      margin-top: 16px;
-      padding-top: 14px;
-      border-top: 1px solid var(--line);
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
     }
 
-    .site .hint { margin-bottom: 0; }
+    .reset-row {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 4px;
+    }
+
+    #reset {
+      width: auto;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+    }
+
+    .site, .shortcut, .exceptions {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--line);
+    }
 
     .switch-row {
       display: flex;
@@ -105,54 +124,114 @@
       cursor: pointer;
     }
 
-    /* Firefox for Android opens the action popup as a full-screen overlay. */
-    @media (min-width: 300px) {
-      html { min-height: 100%; }
+    #shortcut-button {
+      width: auto;
+      min-width: 92px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+    }
 
+    #shortcut-button kbd {
+      font: inherit;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .exceptions summary {
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    /* The list scrolls instead of stretching the popup on long exception lists. */
+    .exception-list {
+      max-height: 128px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+
+    .exceptions ul {
+      margin: 6px 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .exceptions li {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 5px;
+    }
+
+    .exceptions li span {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .exceptions li button {
+      width: auto;
+      flex: none;
+      padding: 3px 9px;
+      font-size: 12px;
+    }
+
+    #save-status {
+      margin: 8px 0 0;
+      line-height: 1.3;
+    }
+
+    /* Firefox for Android opens the popup as an overlay: roomier targets, but
+       the page still sizes itself to its content. */
+    @media (pointer: coarse) {
       body {
         width: auto;
         max-width: 540px;
-        min-height: 100vh;
         margin: 0 auto;
-        padding: 28px 22px max(28px, env(safe-area-inset-bottom));
-        font-size: 16px;
+        padding: 24px 20px max(24px, env(safe-area-inset-bottom));
+        font-size: 15px;
         line-height: 1.45;
       }
 
       h1 {
-        margin-bottom: 20px;
-        font-size: 21px;
-        letter-spacing: -.01em;
+        margin-bottom: 14px;
+        font-size: 15px;
       }
 
-      label { margin-bottom: 10px; }
+      .row { margin-bottom: 8px; }
+
+      input[type="range"] {
+        height: 32px;
+        margin-bottom: 6px;
+      }
+
+      .hint {
+        margin-bottom: 8px;
+        font-size: 14px;
+      }
 
       .switch-row { min-height: 44px; }
 
       #site-enabled {
-        width: 26px;
-        height: 26px;
-      }
-
-      input[type="range"] { height: 34px; }
-
-      output {
-        min-width: 62px;
-        font-size: 17px;
-        font-weight: 600;
-      }
-
-      .hint {
-        margin: 10px 0 22px;
-        font-size: 14px;
+        width: 24px;
+        height: 24px;
       }
 
       button {
-        min-height: 48px;
-        padding: 12px 16px;
+        min-height: 44px;
+        padding: 10px 14px;
         border-radius: 10px;
         font-size: 15px;
       }
+
+      #reset { padding: 8px 14px; }
+
+      #shortcut-button {
+        min-height: 44px;
+        padding: 8px 14px;
+      }
+
+      .exceptions li button { min-height: 40px; }
+
+      .exception-list { max-height: 180px; }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -166,23 +245,39 @@
 <body>
   <h1>Click to View Media</h1>
 
-  <label for="blur">Blur intensity</label>
-  <div class="row">
+  <section class="blur">
+    <div class="row">
+      <label for="blur">Blur intensity</label>
+      <output id="blur-value" for="blur"></output>
+    </div>
     <input id="blur" type="range">
-    <output id="blur-value" for="blur"></output>
-  </div>
-  <p class="hint" id="blur-hint"></p>
-  <p class="hint" id="save-status" role="status" hidden></p>
+    <p class="hint" id="blur-hint"></p>
+    <div class="reset-row"><button id="reset" type="button" disabled></button></div>
+  </section>
 
-  <button id="reset" type="button"></button>
-
-  <div class="site">
+  <section class="site" id="site-section" aria-busy="true">
     <label class="switch-row" for="site-enabled">
       <span>Blur on this site</span>
-      <input id="site-enabled" type="checkbox" role="switch">
+      <input id="site-enabled" type="checkbox" role="switch" disabled>
     </label>
-    <p class="hint" id="site-hint" role="status">Checking this page&hellip;</p>
-  </div>
+    <p class="hint" id="site-hint" role="status">Checking this page...</p>
+  </section>
+
+  <section class="shortcut" id="shortcut-section" hidden>
+    <div class="row">
+      <span>Blur last revealed</span>
+      <button id="shortcut-button" type="button"><kbd id="shortcut-key"></kbd></button>
+    </div>
+    <p class="hint" id="shortcut-hint" hidden></p>
+  </section>
+
+  <details class="exceptions" id="exceptions" hidden>
+    <summary id="exceptions-summary">Sites with blur off (0)</summary>
+    <div class="exception-list"><ul id="exceptions-list"></ul></div>
+    <button id="exceptions-clear-all" type="button">Turn blur back on for all sites</button>
+  </details>
+
+  <p class="hint" id="save-status" role="status" hidden></p>
 
   <script src="src/shared.js"></script>
   <script src="src/popup.js"></script>

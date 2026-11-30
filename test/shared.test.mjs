@@ -89,6 +89,8 @@ test("siteKeyForLocation prefers host, then protocol", () => {
   CTV.state.disabled = false;
   assert.equal(CTV.siteKeyForLocation({ host: "a.example:8080", protocol: "https:" }), "a.example:8080");
   assert.equal(CTV.siteKeyForLocation({ protocol: "file:" }), "file:");
+  assert.equal(CTV.siteKeyForLocation({ protocol: "about:" }), "");
+  assert.equal(CTV.siteKeyForLocation({ protocol: "blob:" }), "");
   assert.equal(CTV.siteKeyForLocation(null), "");
 });
 

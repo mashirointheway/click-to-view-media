@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Click to View Media — blurred until you click</title>
-  <meta name="description" content="Images and video stay blurred until you click. Chrome and Firefox for Android.">
+  <meta name="description" content="Images and video stay blurred until you click (video: Alt+click). Chrome and Firefox for Android.">
   <meta property="og:title" content="Click to View Media — blurred until you click">
-  <meta property="og:description" content="Images and video stay blurred until you click. Click again to hide. Chrome and Firefox for Android.">
+  <meta property="og:description" content="Images and video stay blurred until you click (video: Alt+click). Alt+click blurs them again. Chrome and Firefox for Android.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://mashirointheway.github.io/click-to-view-media/">
   <meta property="og:image" content="https://mashirointheway.github.io/click-to-view-media/icons/icon-128.png">
@@ -193,6 +193,7 @@
     .top .micro { color: #8b97a8; }
 
     .demo-wrap {
+      position: relative;
       padding: 8px;
       border: 1px solid rgba(255, 255, 255, .14);
       border-radius: 20px;
@@ -214,17 +215,23 @@
     }
 
     .demo-media {
+      position: relative;
       display: block;
       aspect-ratio: 4 / 3;
+      overflow: hidden;
+    }
+
+    .demo-media svg {
+      display: block;
+      width: 100%;
+      height: 100%;
       filter: blur(20px) saturate(.65);
       opacity: .5;
       transform: scale(1.04);
       transition: filter .5s cubic-bezier(.2, .8, .2, 1), opacity .5s ease, transform .6s cubic-bezier(.2, .8, .2, 1);
     }
 
-    .demo-media svg { display: block; width: 100%; height: 100%; }
-
-    .demo[data-shown="true"] .demo-media {
+    .demo[data-shown="true"] .demo-media svg {
       filter: blur(0) saturate(1.05);
       opacity: 1;
       transform: scale(1);
@@ -510,7 +517,7 @@
       <div>
         <p class="eyebrow">Chrome &middot; Firefox for Android</p>
         <h1>Blurred until you click.</h1>
-        <p class="sub">Images and video stay covered until you want them. Click one to see it, click again to hide it.</p>
+        <p class="sub">Images and video stay covered until you want them. Click an image to see it, Alt+click for video, then Alt+click again to cover it.</p>
         <div class="actions">
           <a class="button button-primary" href="https://github.com/mashirointheway/click-to-view-media/archive/refs/heads/main.zip">Download</a>
           <a class="button button-secondary" href="#how">How it works</a>
@@ -572,7 +579,7 @@
             </svg>
           </span>
           <span class="demo-caption">
-            <span id="demo-label">Click the picture</span>
+            <span id="demo-label">Click to show (Alt+click blurs)</span>
             <span id="demo-state">blurred</span>
           </span>
         </button>
@@ -587,15 +594,15 @@
       <ol class="steps">
         <li>
           <strong>Page loads</strong>
-          <p>Pictures and video are covered.</p>
+          <p>Pictures and video are blurred. No buttons appear on the page.</p>
         </li>
         <li>
-          <strong>Click one</strong>
-          <p>Only that item clears.</p>
+          <strong>Click or Alt+click</strong>
+          <p>A plain click reveals an image; Alt+click reveals a video. Only that item clears, and links and player controls work as usual.</p>
         </li>
         <li>
-          <strong>Click again</strong>
-          <p>It goes back to blurred.</p>
+          <strong>Alt+click to blur</strong>
+          <p>Alt+click any revealed item — image or video — to blur it again. Alt+Shift+B blurs the last revealed item.</p>
         </li>
       </ol>
     </section>
@@ -608,12 +615,20 @@
           <p>Photos, video, background pictures, emotes, embedded players.</p>
         </li>
         <li>
+          <h3>Click to reveal</h3>
+          <p>A plain click clears a picture; video needs Alt+click. Alt+click again puts it back.</p>
+        </li>
+        <li>
+          <h3>Keyboard shortcut</h3>
+          <p>Alt+Shift+B blurs the most recently revealed item. Change it in the popup or at <code>chrome://extensions/shortcuts</code>.</p>
+        </li>
+        <li>
           <h3>New content</h3>
           <p>Media added as you scroll is covered as it arrives.</p>
         </li>
         <li>
-          <h3>Two settings</h3>
-          <p>Blur from 18 to 100 pixels, and a switch for the current site.</p>
+          <h3>Popup controls</h3>
+          <p>Blur from 18 to 100 pixels, a per-site switch, a list of sites with blur off, and an OFF badge.</p>
         </li>
         <li>
           <h3>Stays on your device</h3>
@@ -684,13 +699,15 @@
       const status = document.getElementById("demo-status");
       if (!demo) return;
 
-      demo.addEventListener("click", () => {
-        const shown = demo.getAttribute("data-shown") !== "true";
+      function setShown(shown) {
         demo.setAttribute("data-shown", String(shown));
-        label.textContent = shown ? "Click it again" : "Click the picture";
+        label.textContent = shown ? "Alt+click to blur it again" : "Click to show (Alt+click blurs)";
         state.textContent = shown ? "shown" : "blurred";
         if (status) status.textContent = shown ? "Picture shown" : "Picture blurred";
-      });
+      }
+
+      // A plain click shows the picture; Alt+click blurs it again.
+      demo.addEventListener("click", (event) => setShown(!event.altKey));
     })();
   </script>
 </body>
